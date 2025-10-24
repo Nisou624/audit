@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📂 Explorateur de Fichiers Glass</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Background animé -->
+  <div class="background-gradient"></div>
+
+  <!-- Container principal -->
+  <div class="container">
+    
+    <!-- HEADER -->
+    <header class="header glass-card">
+      <div class="header-content">
+        <h1 class="app-title">
+          <span class="icon">📂</span>
+          Explorateur de Fichiers Glass
+        </h1>
+        <div class="header-actions">
+          <button class="btn-connect" id="btnConnect" aria-label="Connexion distante">
+            <span>🌐</span>
+            <span class="btn-text">Connexion</span>
+          </button>
+          <button class="btn-settings" id="btnSettings" aria-label="Ouvrir les paramètres">
+            <span>⚙️</span>
+            <span class="btn-text">Paramètres</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- INDICATEUR CONNEXION DISTANTE -->
+    <div class="connection-indicator glass-card" id="connectionIndicator" style="display: none;">
+      <div class="connection-info">
+        <span class="connection-icon">🔗</span>
+        <div class="connection-details">
+          <span class="connection-type" id="connectionType">SFTP</span>
+          <span class="connection-host" id="connectionHost">user@host.com</span>
+        </div>
+      </div>
+      <button class="btn-disconnect" id="btnDisconnect">
+        <span>🔌</span>
+        <span>Déconnecter</span>
+      </button>
+    </div>
+
+    <!-- INDICATEUR TEMPS RÉEL -->
+    <div class="sync-indicator glass-card" id="syncIndicator">
+      <div class="sync-status">
+        <span class="status-icon pulse">🟢</span>
+        <span class="status-text">Synchronisé</span>
+      </div>
+      <div class="last-update">
+        Dernière mise à jour: <span id="lastUpdateTime">--:--:--</span>
+      </div>
+    </div>
+
+    <!-- NAVIGATION -->
+    <nav class="navigation glass-card">
+      <div class="current-path">
+        <span class="path-icon">📍</span>
+        <span class="path-label">Chemin actuel:</span>
+        <span class="path-value" id="currentPath">/</span>
+      </div>
+      <div class="nav-buttons">
+        <button class="btn-nav" id="btnParent" title="Dossier parent">
+          <span>⬆️</span>
+          <span>Parent</span>
+        </button>
+        <button class="btn-nav" id="btnHome" title="Retour à la racine">
+          <span>🏠</span>
+          <span>Racine</span>
+        </button>
+        <button class="btn-nav" id="btnRefresh" title="Actualiser">
+          <span>🔄</span>
+          <span>Actualiser</span>
+        </button>
+        <button class="btn-nav" id="btnOpenExternal" title="Ouvrir dans l'explorateur système">
+          <span>🗂️</span>
+          <span>Ouvrir</span>
+        </button>
+        <button class="btn-nav" id="btnUpload" title="Upload un fichier" style="display: none;">
+          <span>⬆️</span>
+          <span>Upload</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ZONE PRINCIPALE - ARBORESCENCE -->
+    <main class="main-content glass-card">
+      <div class="content-header">
+        <h2 class="section-title">Contenu du dossier</h2>
+        <div class="item-count" id="itemCount">0 éléments</div>
+      </div>
+      
+      <!-- Liste des fichiers/dossiers -->
+      <div class="file-list" id="fileList">
+        <!-- Loading spinner -->
+        <div class="loading" id="loadingSpinner">
+          <div class="spinner"></div>
+          <p>Chargement...</p>
+        </div>
+
+        <!-- Message si vide -->
+        <div class="empty-state" id="emptyState" style="display: none;">
+          <span class="empty-icon">📭</span>
+          <p>Ce dossier est vide</p>
+        </div>
+
+        <!-- Message d'erreur -->
+        <div class="error-state" id="errorState" style="display: none;">
+          <span class="error-icon">⚠️</span>
+          <p id="errorMessage">Une erreur est survenue</p>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- MODAL CONNEXION DISTANTE -->
+  <div class="modal-overlay" id="modalConnect">
+    <div class="modal glass-card modal-large">
+      <div class="modal-header">
+        <h2>
+          <span>🌐</span>
+          Connexion Distante
+        </h2>
+        <button class="btn-close" id="btnCloseConnect" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Sélection du protocole -->
+        <div class="form-group">
+          <label>Protocole</label>
+          <div class="protocol-tabs">
+            <button class="protocol-tab active" data-protocol="sftp">
+              <span class="protocol-icon">🔐</span>
+              <span>SFTP / SSH</span>
+            </button>
+            <button class="protocol-tab" data-protocol="ftp">
+              <span class="protocol-icon">📡</span>
+              <span>FTP / FTPS</span>
+            </button>
+            <button class="protocol-tab" data-protocol="smb">
+              <span class="protocol-icon">🗂️</span>
+              <span>SMB / CIFS</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Formulaire SFTP -->
+        <div class="protocol-form" id="form-sftp">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="sftp-host">Hôte *</label>
+              <input type="text" id="sftp-host" class="form-input" placeholder="exemple.com ou 192.168.1.1" required>
+            </div>
+            <div class="form-group form-group-small">
+              <label for="sftp-port">Port</label>
+              <input type="number" id="sftp-port" class="form-input" placeholder="22" value="22">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="sftp-username">Nom d'utilisateur *</label>
+              <input type="text" id="sftp-username" class="form-input" placeholder="user" required>
+            </div>
+            <div class="form-group">
+              <label for="sftp-password">Mot de passe *</label>
+              <input type="password" id="sftp-password" class="form-input" placeholder="••••••••" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="sftp-use-key">
+              <span class="checkbox-custom"></span>
+              <span>Utiliser une clé privée (au lieu du mot de passe)</span>
+            </label>
+          </div>
+
+          <div class="form-group" id="sftp-key-group" style="display: none;">
+            <label for="sftp-privatekey">Chemin de la clé privée</label>
+            <div class="input-with-button">
+              <input type="text" id="sftp-privatekey" class="form-input" placeholder="/home/user/.ssh/id_rsa">
+              <button class="btn-browse" id="btnBrowseKey" title="Parcourir">📁</button>
+            </div>
+          </div>
+
+          <div class="form-group" id="sftp-passphrase-group" style="display: none;">
+            <label for="sftp-passphrase">Passphrase (optionnel)</label>
+            <input type="password" id="sftp-passphrase" class="form-input" placeholder="Passphrase de la clé">
+          </div>
+
+          <div class="form-group">
+            <label for="sftp-startpath">Chemin de départ (optionnel)</label>
+            <input type="text" id="sftp-startpath" class="form-input" placeholder="/" value="/">
+          </div>
+        </div>
+
+        <!-- Formulaire FTP -->
+        <div class="protocol-form" id="form-ftp" style="display: none;">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="ftp-host">Hôte *</label>
+              <input type="text" id="ftp-host" class="form-input" placeholder="ftp.exemple.com" required>
+            </div>
+            <div class="form-group form-group-small">
+              <label for="ftp-port">Port</label>
+              <input type="number" id="ftp-port" class="form-input" placeholder="21" value="21">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="ftp-username">Nom d'utilisateur *</label>
+              <input type="text" id="ftp-username" class="form-input" placeholder="user" required>
+            </div>
+            <div class="form-group">
+              <label for="ftp-password">Mot de passe *</label>
+              <input type="password" id="ftp-password" class="form-input" placeholder="••••••••" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="ftp-secure">
+              <span class="checkbox-custom"></span>
+              <span>Utiliser FTPS (FTP sécurisé)</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="ftp-startpath">Chemin de départ (optionnel)</label>
+            <input type="text" id="ftp-startpath" class="form-input" placeholder="/" value="/">
+          </div>
+        </div>
+
+        <!-- Formulaire SMB -->
+        <div class="protocol-form" id="form-smb" style="display: none;">
+          <div class="form-group">
+            <label for="smb-share">Partage réseau (Share) *</label>
+            <input type="text" id="smb-share" class="form-input" placeholder="\\192.168.1.1\SharedFolder" required>
+            <small class="form-hint">Format: \\hôte\dossier-partagé</small>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="smb-username">Nom d'utilisateur *</label>
+              <input type="text" id="smb-username" class="form-input" placeholder="user" required>
+            </div>
+            <div class="form-group">
+              <label for="smb-password">Mot de passe *</label>
+              <input type="password" id="smb-password" class="form-input" placeholder="••••••••" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="smb-domain">Domaine</label>
+              <input type="text" id="smb-domain" class="form-input" placeholder="WORKGROUP" value="WORKGROUP">
+            </div>
+            <div class="form-group form-group-small">
+              <label for="smb-port">Port</label>
+              <input type="number" id="smb-port" class="form-input" placeholder="445" value="445">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="smb-startpath">Chemin de départ (optionnel)</label>
+            <input type="text" id="smb-startpath" class="form-input" placeholder="/" value="/">
+          </div>
+        </div>
+
+        <!-- Aide -->
+        <div class="connection-help glass-card">
+          <div class="help-icon">💡</div>
+          <div class="help-text">
+            <strong>Conseil:</strong> Assurez-vous que le serveur distant est accessible et que vos identifiants sont corrects.
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btnCancelConnect">
+          ❌ Annuler
+        </button>
+        <button class="btn-primary" id="btnDoConnect">
+          <span class="btn-spinner" style="display: none;"></span>
+          <span class="btn-text-connect">🔗 Se connecter</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PARAMÈTRES -->
+  <div class="modal-overlay" id="modalSettings">
+    <div class="modal glass-card">
+      <div class="modal-header">
+        <h2>
+          <span>⚙️</span>
+          Paramètres
+        </h2>
+        <button class="btn-close" id="btnCloseModal" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Chemin racine -->
+        <div class="form-group">
+          <label for="inputRootPath">Chemin racine</label>
+          <div class="input-with-button">
+            <input 
+              type="text" 
+              id="inputRootPath" 
+              class="form-input" 
+              placeholder="/home/user/documents"
+              spellcheck="false"
+            >
+            <button class="btn-browse" id="btnBrowse" title="Parcourir">
+              📁
+            </button>
+          </div>
+        </div>
+
+        <!-- Raccourcis rapides -->
+        <div class="form-group">
+          <label>Raccourcis rapides</label>
+          <div class="shortcuts" id="shortcuts">
+            <!-- Généré dynamiquement -->
+          </div>
+        </div>
+
+        <!-- Options -->
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="checkAutoRefresh" checked>
+            <span class="checkbox-custom"></span>
+            <span>Synchronisation automatique en temps réel</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btnCancel">
+          ❌ Annuler
+        </button>
+        <button class="btn-primary" id="btnSave">
+          💾 Sauvegarder
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NOTIFICATION -->
+  <div class="notification" id="notification">
+    <span class="notification-icon" id="notificationIcon">ℹ️</span>
+    <span class="notification-text" id="notificationText">Notification</span>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
+
